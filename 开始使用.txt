@@ -1,0 +1,11 @@
+极速下载器 Pro 1.0
+
+本仓库会通过 GitHub Actions 在 Windows 云端自动编译安装版。
+
+1. 打开仓库的 Actions 页面。
+2. 进入 Build Windows Installer。
+3. 等待任务完成并显示绿色成功。
+4. 在该次运行页面底部的 Artifacts 下载“极速下载器Pro-Windows-安装版”。
+5. 解压下载的 ZIP，双击 极速下载器Pro_安装版_1.0.0.exe 安装。
+
+支持 Windows 10/11 x64。当前仅支持可合法访问的 HTTP/HTTPS 直链，不支持网盘分享页面或绕过访问限制。建议先用公开的小文件测试。
