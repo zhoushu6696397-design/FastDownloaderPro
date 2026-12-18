@@ -1,4 +1,4 @@
-import os, re, math, threading, urllib.parse
+import os, re, math, threading, urllib.parse, subprocess, json
 from pathlib import Path
 from tkinter import Tk, StringVar, ttk, filedialog, messagebox
 import requests
@@ -129,6 +129,7 @@ class App:
         ttk.Button(bar,text="暂停",command=self.pause).pack(side="left",padx=6)
         ttk.Button(bar,text="继续",command=self.resume).pack(side="left",padx=6)
         ttk.Button(bar,text="停止",command=self.stop).pack(side="left",padx=6)
+        ttk.Button(bar,text="百度网盘协作",command=self.open_baidu_window).pack(side="right",padx=6)
         ttk.Button(bar,text="打开下载目录",command=self.open_folder).pack(side="right")
         self.name=StringVar(value="尚未开始"); self.progress=ttk.Progressbar(f,maximum=100)
         ttk.Label(f,textvariable=self.name).pack(anchor="w",pady=(14,5)); self.progress.pack(fill="x")
@@ -168,6 +169,102 @@ class App:
                 self.detail.set(f"{pct:.1f}%  ·  {t.done/1048576:.1f} MB / {t.total/1048576:.1f} MB")
             self.name.set(t.name)
         self.root.after(500,self.refresh)
+
+    def open_baidu_window(self):
+        win = self.root
+        if getattr(self, "_baidu_win", None) is not None:
+            try:
+                if self._baidu_win.winfo_exists():
+                    self._baidu_win.lift()
+                    return
+            except Exception:
+                pass
+        w = __import__("tkinter").Toplevel(win)
+        self._baidu_win = w
+        w.title("百度网盘官方客户端协作")
+        w.geometry("700x470")
+        w.minsize(620, 420)
+        frame = ttk.Frame(w, padding=18)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text="百度网盘 · 官方客户端协作", font=("Microsoft YaHei UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(frame, text="此模块只负责检测和启动你电脑上已安装的官方客户端，不读取账号密码或网盘令牌。", wraplength=650).pack(anchor="w", pady=(6,14))
+        cfg_dir = Path(os.getenv("APPDATA") or Path.home()) / "FastDownloaderPro"
+        cfg_file = cfg_dir / "settings.json"
+        saved = ""
+        try:
+            saved = json.loads(cfg_file.read_text(encoding="utf-8")).get("baidu_client", "")
+        except Exception:
+            pass
+        client_var = StringVar(value=saved or self.find_baidu_client())
+        ttk.Label(frame, text="官方客户端程序路径").pack(anchor="w")
+        row = ttk.Frame(frame); row.pack(fill="x", pady=6)
+        ttk.Entry(row, textvariable=client_var).pack(side="left", fill="x", expand=True)
+        def browse():
+            p = filedialog.askopenfilename(
+                title="选择百度网盘官方客户端",
+                filetypes=[("Windows 程序或快捷方式", "*.exe;*.lnk"), ("所有文件", "*.*")]
+            )
+            if p: client_var.set(p)
+        ttk.Button(row, text="浏览…", command=browse).pack(side="left", padx=(8,0))
+        status = StringVar(value=("已找到客户端路径" if client_var.get() else "尚未找到客户端，请点击“浏览”选择 BaiduNetdisk.exe"))
+        ttk.Label(frame, textvariable=status, foreground="#2563a6", wraplength=650).pack(anchor="w", pady=6)
+        def detect():
+            found = self.find_baidu_client()
+            if found:
+                client_var.set(found); status.set("已检测到：" + found)
+            else:
+                status.set("自动检测未找到。请点击“浏览”，手动选择百度网盘官方客户端程序。")
+        def save_path():
+            p = client_var.get().strip().strip('"')
+            if not p or not Path(p).exists():
+                messagebox.showwarning("路径无效", "请选择电脑上真实存在的百度网盘客户端 EXE 或快捷方式。", parent=w)
+                return False
+            cfg_dir.mkdir(parents=True, exist_ok=True)
+            cfg_file.write_text(json.dumps({"baidu_client": p}, ensure_ascii=False, indent=2), encoding="utf-8")
+            return True
+        def launch():
+            p = client_var.get().strip().strip('"')
+            if not p or not Path(p).exists():
+                messagebox.showwarning("未找到客户端", "请先自动检测或手动选择百度网盘官方客户端。", parent=w)
+                return
+            try:
+                save_path()
+                if p.lower().endswith(".lnk"):
+                    os.startfile(p)
+                else:
+                    subprocess.Popen([p], close_fds=True)
+                status.set("已请求启动百度网盘官方客户端。请在客户端内登录并自行选择文件下载。")
+            except Exception as e:
+                messagebox.showerror("启动失败", str(e), parent=w)
+        controls = ttk.Frame(frame); controls.pack(fill="x", pady=10)
+        ttk.Button(controls, text="自动检测", command=detect).pack(side="left", padx=(0,8))
+        ttk.Button(controls, text="保存路径", command=save_path).pack(side="left", padx=8)
+        ttk.Button(controls, text="启动百度网盘", command=launch).pack(side="left", padx=8)
+        ttk.Separator(frame).pack(fill="x", pady=12)
+        note = (
+            "使用方法：\n"
+            "1. 点击“启动百度网盘”，在官方客户端中完成登录。\n"
+            "2. 在百度网盘客户端内找到自己的文件并点击官方提供的下载操作。\n"
+            "3. 下载保存位置和任务进度目前由百度网盘客户端管理。\n\n"
+            "当前版本边界：百度网盘开放平台的接口权限需开发者资质及用户授权；"
+            "并非所有普通分享链接都能通过开放平台下载。本版本不会抓取登录令牌、"
+            "模拟网页接口、绕过会员限制，也暂不承诺从本软件直接创建网盘下载任务。"
+        )
+        ttk.Label(frame, text=note, justify="left", wraplength=650).pack(anchor="w")
+    @staticmethod
+    def find_baidu_client():
+        roots = [
+            Path(os.getenv("ProgramFiles") or r"C:\Program Files") / "Baidu" / "BaiduNetdisk" / "BaiduNetdisk.exe",
+            Path(os.getenv("ProgramFiles(x86)") or r"C:\Program Files (x86)") / "Baidu" / "BaiduNetdisk" / "BaiduNetdisk.exe",
+            Path(os.getenv("LOCALAPPDATA") or Path.home()) / "Baidu" / "BaiduNetdisk" / "BaiduNetdisk.exe",
+            Path(os.getenv("LOCALAPPDATA") or Path.home()) / "Programs" / "BaiduNetdisk" / "BaiduNetdisk.exe",
+            Path(os.getenv("ProgramFiles") or r"C:\Program Files") / "BaiduNetdisk" / "BaiduNetdisk.exe",
+        ]
+        for p in roots:
+            if p.is_file():
+                return str(p)
+        return ""
+
     def open_folder(self):
         p=self.folder.get(); os.makedirs(p,exist_ok=True); os.startfile(p)
 
