@@ -1,5 +1,5 @@
 #define MyAppName "极速下载器 Pro"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "极速下载器 Pro"
 #define MyAppExeName "极速下载器Pro.exe"
 [Setup]
@@ -10,7 +10,7 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\极速下载器 Pro
 DefaultGroupName={#MyAppName}
 OutputDir=installer
-OutputBaseFilename=极速下载器Pro_安装版_1.0.0
+OutputBaseFilename=极速下载器Pro_安装版_1.1.0
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
